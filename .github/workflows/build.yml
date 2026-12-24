@@ -1,0 +1,41 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cari projek
+        run: |
+          if ls ./*.zip >/dev/null 2>&1; then
+            mkdir -p proj
+            for z in ./*.zip; do unzip -oq "$z" -d proj; done
+            S=$(find proj -name settings.gradle.kts | head -n1)
+          else
+            S=$(find . -name settings.gradle.kts | head -n1)
+          fi
+          if [ -z "$S" ]; then echo "settings.gradle.kts tidak dijumpai"; exit 1; fi
+          echo "Projek: $S"
+          echo "ROOT=$(dirname "$S")" >> "$GITHUB_ENV"
+
+      - name: Bina APK
+        working-directory: ${{ env.ROOT }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK
+          path: ${{ env.ROOT }}/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
